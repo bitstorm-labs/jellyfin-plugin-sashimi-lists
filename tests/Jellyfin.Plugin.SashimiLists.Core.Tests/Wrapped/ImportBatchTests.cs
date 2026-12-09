@@ -7,7 +7,7 @@ public sealed class ImportBatchTests
     private static readonly Guid User = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
 
     private static ImportPlayDto Dto(
-        string kind = "Episode", string userId = "aaaaaaaa-0000-0000-0000-000000000001", double watched = 600,
+        string? kind = "Episode", string? userId = "aaaaaaaa-0000-0000-0000-000000000001", double watched = 600,
         DateTimeOffset? started = null, string sourceId = "s1", string source = "plex", string? itemId = null)
         => new(source, sourceId, userId, kind, started ?? new DateTimeOffset(2026, 3, 1, 20, 0, 0, TimeSpan.Zero),
             watched, 1200, 600, itemId, "Title", 2020, null, "Show", 1, 2, new List<string> { "Drama" }, null);
@@ -53,6 +53,16 @@ public sealed class ImportBatchTests
         var (acc, rej) = Run(new[] { Dto(kind: "Trailer") });
         Assert.Empty(acc);
         Assert.Contains("kind", Assert.Single(rej));
+    }
+
+    [Fact]
+    public void NullKindOrUserIsRejectedPerPlayNotThrown()
+    {
+        var (acc, rej) = Run(new[] { Dto(kind: null, sourceId: "k"), Dto(userId: null, sourceId: "u"), Dto(sourceId: "ok") });
+        Assert.Single(acc);
+        Assert.Equal(2, rej.Count);
+        Assert.Contains(rej, r => r.StartsWith("k:", StringComparison.Ordinal));
+        Assert.Contains(rej, r => r.StartsWith("u:", StringComparison.Ordinal));
     }
 
     [Fact]

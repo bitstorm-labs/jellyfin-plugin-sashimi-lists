@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Jellyfin.Data;
 using Jellyfin.Database.Implementations.Enums;
 using Jellyfin.Plugin.SashimiLists.Core;
+using Jellyfin.Plugin.SashimiLists.Core.Watchlist;
 using Jellyfin.Plugin.SashimiLists.Core.Wrapped;
 using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Authorization;
@@ -25,19 +26,25 @@ public class WrappedController : ControllerBase
     // Jellyfin.Api.Constants.InternalClaimTypes.UserId; Jellyfin.Api isn't a plugin reference.
     private const string UserIdClaim = "Jellyfin-UserId";
 
+    private const int MinYear = 1970;
+    private const int MaxYear = 9998;
+
     private readonly IPlayStore _store;
     private readonly IUserManager _userManager;
+    private readonly IClock _clock;
     private readonly ILogger<WrappedController> _logger;
 
-    public WrappedController(IPlayStore store, IUserManager userManager, ILogger<WrappedController> logger)
+    public WrappedController(IPlayStore store, IUserManager userManager, IClock clock, ILogger<WrappedController> logger)
     {
         _store = store;
         _userManager = userManager;
+        _clock = clock;
         _logger = logger;
     }
 
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public IActionResult Get([FromQuery] int? year, [FromQuery] string? tz)
     {
@@ -46,7 +53,12 @@ public class WrappedController : ControllerBase
             return Unauthorized();
         }
 
-        var (resolvedYear, window) = WrappedWindow.For(DateOnly.FromDateTime(DateTime.Now), year);
+        if (year is < MinYear or > MaxYear)
+        {
+            return BadRequest($"year must be between {MinYear} and {MaxYear}.");
+        }
+
+        var (resolvedYear, window) = WrappedWindow.For(DateOnly.FromDateTime(_clock.Now.LocalDateTime), year);
         var zone = WrappedWindow.ZoneOr(tz, TimeZoneInfo.Local);
         var stats = window.Open || isAdmin
             ? WrappedCalculator.Compute(_store.Read(user, resolvedYear), resolvedYear, zone)

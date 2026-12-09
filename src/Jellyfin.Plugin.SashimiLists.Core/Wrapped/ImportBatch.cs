@@ -1,16 +1,16 @@
 namespace Jellyfin.Plugin.SashimiLists.Core.Wrapped;
 
 public sealed record ImportPlayDto(
-    string Source,
-    string SourceId,
-    string UserId,
-    string Kind,
+    string? Source,
+    string? SourceId,
+    string? UserId,
+    string? Kind,
     DateTimeOffset StartedAt,
     double WatchedSeconds,
     double? RuntimeSeconds,
     double? EndPositionSeconds,
     string? ItemId,
-    string Title,
+    string? Title,
     int? Year,
     string? SeriesId,
     string? SeriesName,

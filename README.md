@@ -267,12 +267,18 @@ Linux the directory is `0700` and each file `0600`, owned by the Jellyfin
 process. No endpoint returns a token, and the plugin never logs one. Back up or
 restore these files like the rest of the data directory.
 
+Wrapped keeps `sashimi-lists/plays/<userId>/<year>.json` (recorded and imported
+plays, by UTC year) and `sashimi-lists/plays/cutover.json` (when recording began).
+
 ## Wrapped API
 
 Since 0.4.0. Sashimi Wrapped is each user's year in review. The plugin records
-plays as they happen (a sitting counts once at least 2 minutes are watched;
-pausing, seeking and resuming within a sitting don't double count), so it only
-has data **from install onward**. Past history comes in through the admin
+plays as they happen, so it only has data **from install onward**. Counting
+rules: a sitting shorter than 1 minute is dropped; a sitting counts at most
+110% of the runtime; a movie or episode counts once at least 50% of its
+runtime is watched, and sittings resumed within 7 days merge into one; a play
+belongs to the year it started in, in the caller's time zone; `eligible` means
+at least 1 hour watched in the year. Past history comes in through the admin
 import below. Responses are camelCase. A request with no signed-in user (an
 API key) gets `401`.
 
@@ -283,7 +289,8 @@ one until 7 January. `tz` (for example `America/Denver`) decides which day and
 hour a play falls in; it defaults to the server's zone. The window is open
 from 1 December to 7 January of the next year. Outside it only administrators
 get stats (`preview: true`); everyone else gets `window.open: false` and empty
-stats.
+stats. Administrators outside the window get `window.open: true` together
+with `preview: true`. A `year` outside 1970-9998 is a `400`.
 
 Fields: `year`, `window { opens, closes, open }`, `preview`, `eligible`,
 `since` (first recorded play), `totalSeconds`, `episodes`, `movies`,
