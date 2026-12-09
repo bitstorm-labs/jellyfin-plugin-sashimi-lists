@@ -267,6 +267,69 @@ Linux the directory is `0700` and each file `0600`, owned by the Jellyfin
 process. No endpoint returns a token, and the plugin never logs one. Back up or
 restore these files like the rest of the data directory.
 
+Wrapped keeps `sashimi-lists/plays/<userId, no dashes>/<year>.json` (recorded and imported
+plays, by UTC year) and `sashimi-lists/plays/cutover.json` (when recording began).
+
+## Wrapped API
+
+Since 0.4.0. Sashimi Wrapped is each user's year in review. The plugin records
+plays as they happen, so it only has data **from install onward**. Counting
+rules: a sitting shorter than 1 minute is dropped; a sitting counts at most
+110% of the runtime; a movie or episode counts once at least 50% of its
+runtime is watched, and sittings resumed within 7 days merge into one; a play
+belongs to the year it started in, in the caller's time zone; `eligible` means
+at least 1 hour watched in the year. Past history comes in through the admin
+import below. Plays of the same show or movie count as one title whether
+they carry a library id or only a name (case-insensitive; a name shared by
+two library titles is left unmerged). Responses are camelCase. A request with no signed-in user (an
+API key) gets `401`.
+
+### `GET /SashimiLists/Wrapped?year=<yyyy>&tz=<IANA zone>`
+
+The caller's own Wrapped. `year` defaults to the current year, or the previous
+one until 7 January. `tz` (for example `America/Denver`) decides which day and
+hour a play falls in; it defaults to the server's zone. The window is open
+from 1 December to 7 January of the next year. Outside it only administrators
+get stats (`preview: true`); everyone else gets `window.open: false` and empty
+stats. Administrators outside the window get `window.open: true` together
+with `preview: true`. A `year` outside 1970-9998 is a `400`.
+
+Fields: `year`, `window { opens, closes, open }`, `preview`, `eligible`,
+`since` (date of the first sitting of at least 1 minute), `totalSeconds`, `episodes`, `movies`,
+`showOfYear { id, name, seconds, episodes }`, `topShows [{ id, name, seconds }]`,
+`movieOfYear { id, name, plays }`, `topGenre`, `viewerType`, `peakHour` (0-23),
+`biggestDay { date, seconds }`, `longestStreakDays`.
+
+### `POST /SashimiLists/Wrapped/Import`
+
+Administrators only (`403` otherwise). Body: an array of up to 5000 plays:
+
+```json
+[{ "source": "plex", "sourceId": "123", "userId": "<jellyfin user id>",
+   "kind": "Episode", "startedAt": "2025-03-01T20:00:00Z",
+   "watchedSeconds": 2400, "runtimeSeconds": 2700, "endPositionSeconds": 2400,
+   "itemId": null, "title": "Pilot", "year": 2019, "seriesId": null,
+   "seriesName": "Some Show", "season": 1, "episode": 1,
+   "genres": ["Drama"], "providerIds": { "Tmdb": "1" } }]
+```
+
+`kind` is `Movie` or `Episode`; `source` + `sourceId` make a play unique, so
+re-importing is safe. Plays that start at or after the cut-over (the moment
+the plugin began recording) are rejected, as are unknown users and invalid
+values. Response: `200 { "added": n, "skipped": m, "rejected": ["..."], "cutOver": "<iso>"|null }`.
+
+Per-play rejection covers fields that are missing or hold an invalid value.
+A field of the wrong JSON type (for example `"watchedSeconds": null` or a
+string where a number belongs) fails model binding instead, and the whole
+body is rejected with `400` before any play is looked at.
+
+The cut-over is set when the plugin starts with Wrapped recording (0.4.0 or
+later) and never moves afterwards.
+
+### `GET /SashimiLists/Wrapped/CutOver`
+
+Administrators only. `200 { "cutOver": "<iso>"|null }`.
+
 ## Server settings
 
 Dashboard › Plugins › Sashimi Lists has one setting, **Requests address**: the

@@ -1,5 +1,7 @@
 using Jellyfin.Plugin.SashimiLists.Core.Watchlist;
+using Jellyfin.Plugin.SashimiLists.Core.Wrapped;
 using Jellyfin.Plugin.SashimiLists.Watchlist;
+using Jellyfin.Plugin.SashimiLists.Wrapped;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
@@ -8,7 +10,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.SashimiLists;
 
-/// <summary>Registers the Watchlist services. All singletons: the store's per-user locks must be shared.</summary>
+/// <summary>Registers the Watchlist and Wrapped services. All singletons: the store's per-user locks must be shared.</summary>
 public class PluginServiceRegistrator : IPluginServiceRegistrator
 {
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
@@ -46,5 +48,12 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<PlaylistMerger>();
         serviceCollection.AddSingleton<RemoteTitles>();
         serviceCollection.AddHostedService<WatchlistPlayedListener>();
+
+        // Singleton on purpose: FilePlayStore serialises writes with in-process locks, so
+        // every caller must share one instance. The tracker holds open sittings in memory.
+        serviceCollection.AddSingleton<IPlayStore>(sp => new FilePlayStore(
+            Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "sashimi-lists", "plays")));
+        serviceCollection.AddSingleton<SittingTracker>();
+        serviceCollection.AddHostedService<PlaybackRecorder>();
     }
 }
