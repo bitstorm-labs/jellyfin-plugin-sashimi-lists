@@ -279,7 +279,9 @@ rules: a sitting shorter than 1 minute is dropped; a sitting counts at most
 runtime is watched, and sittings resumed within 7 days merge into one; a play
 belongs to the year it started in, in the caller's time zone; `eligible` means
 at least 1 hour watched in the year. Past history comes in through the admin
-import below. Responses are camelCase. A request with no signed-in user (an
+import below. Plays of the same show or movie count as one title whether
+they carry a library id or only a name (case-insensitive; a name shared by
+two library titles is left unmerged). Responses are camelCase. A request with no signed-in user (an
 API key) gets `401`.
 
 ### `GET /SashimiLists/Wrapped?year=<yyyy>&tz=<IANA zone>`
@@ -293,7 +295,7 @@ stats. Administrators outside the window get `window.open: true` together
 with `preview: true`. A `year` outside 1970-9998 is a `400`.
 
 Fields: `year`, `window { opens, closes, open }`, `preview`, `eligible`,
-`since` (first recorded play), `totalSeconds`, `episodes`, `movies`,
+`since` (date of the first sitting of at least 1 minute), `totalSeconds`, `episodes`, `movies`,
 `showOfYear { id, name, seconds, episodes }`, `topShows [{ id, name, seconds }]`,
 `movieOfYear { id, name, plays }`, `topGenre`, `viewerType`, `peakHour` (0-23),
 `biggestDay { date, seconds }`, `longestStreakDays`.
@@ -315,6 +317,14 @@ Administrators only (`403` otherwise). Body: an array of up to 5000 plays:
 re-importing is safe. Plays that start at or after the cut-over (the moment
 the plugin began recording) are rejected, as are unknown users and invalid
 values. Response: `200 { "added": n, "skipped": m, "rejected": ["..."], "cutOver": "<iso>"|null }`.
+
+Per-play rejection covers fields that are missing or hold an invalid value.
+A field of the wrong JSON type (for example `"watchedSeconds": null` or a
+string where a number belongs) fails model binding instead, and the whole
+body is rejected with `400` before any play is looked at.
+
+The cut-over is set when the plugin starts with Wrapped recording (0.4.0 or
+later) and never moves afterwards.
 
 ### `GET /SashimiLists/Wrapped/CutOver`
 
