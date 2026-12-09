@@ -167,6 +167,92 @@ public class WrappedCalculatorTests
     }
 
     [Fact]
+    public void SinceIgnoresSittingsUnderAMinute()
+    {
+        var stats = WrappedCalculator.Compute(
+            [Ep(ShowA, "A", At(6, 9, 20)), Ep(ShowA, "A", At(2, 3, 20), watched: 30)], 2026, Denver);
+        Assert.Equal(new DateOnly(2026, 6, 9), stats.Since);
+        Assert.Null(WrappedCalculator.Compute([Ep(ShowA, "A", At(2, 3, 20), watched: 30)], 2026, Denver).Since);
+    }
+
+    [Fact]
+    public void MatchedAndUnmatchedPlaysOfOneShowAreOneShow()
+    {
+        var stats = WrappedCalculator.Compute(
+            [
+                Ep(ShowA, "Show A", At(3, 1, 20), watched: 1000),
+                Ep(null, "show a", At(3, 2, 20), watched: 1500, runtime: 2000) with { ItemId = null },
+            ],
+            2026,
+            Denver);
+        var show = Assert.Single(stats.TopShows);
+        Assert.Equal(ShowA.ToString("N"), show.Id);
+        Assert.Equal(2500, show.Seconds);
+        Assert.Equal(2, show.Episodes);
+    }
+
+    [Fact]
+    public void ShowIdComesFromAnyPlayInTheGroup()
+    {
+        var stats = WrappedCalculator.Compute(
+            [
+                Ep(null, "Show A", At(3, 1, 20), watched: 1000) with { ItemId = null },
+                Ep(ShowA, "Show A", At(3, 2, 20), watched: 1500),
+            ],
+            2026,
+            Denver);
+        Assert.Equal(ShowA.ToString("N"), Assert.Single(stats.TopShows).Id);
+    }
+
+    [Fact]
+    public void AmbiguousShowNameIsNotGuessed()
+    {
+        var stats = WrappedCalculator.Compute(
+            [
+                Ep(Guid.NewGuid(), "The Office", At(3, 1, 20)),
+                Ep(Guid.NewGuid(), "The Office", At(3, 2, 20)),
+                Ep(null, "The Office", At(3, 3, 20)) with { ItemId = null },
+            ],
+            2026,
+            Denver);
+        Assert.Equal(3, stats.TopShows.Count);
+    }
+
+    [Fact]
+    public void EpisodeWithoutShowIsCountedButNotRanked()
+    {
+        var stats = WrappedCalculator.Compute(
+            [Ep(null, null, At(3, 1, 20)) with { ItemId = null, Title = "Mystery Pilot" }], 2026, Denver);
+        Assert.Empty(stats.TopShows);
+        Assert.Null(stats.ShowOfYear);
+        Assert.Equal(1, stats.Episodes);
+        Assert.Equal(1200, stats.TotalSeconds);
+    }
+
+    [Fact]
+    public void MatchedAndUnmatchedPlaysOfOneMovieAreOneMovie()
+    {
+        var item = Guid.NewGuid();
+        var stats = WrappedCalculator.Compute(
+            [Mv("Dune", At(3, 1, 20), item: item), Mv("dune", At(5, 1, 20)) with { ItemId = null }], 2026, Denver);
+        Assert.Equal(1, stats.Movies);
+        Assert.Equal(2, stats.MovieOfYear!.Plays);
+        Assert.Equal(item.ToString("N"), stats.MovieOfYear.Id);
+    }
+
+    [Fact]
+    public void ImportedSittingResumesRecordedEpisode()
+    {
+        var item = Guid.NewGuid();
+        var recorded = Ep(ShowA, "Show A", At(3, 1, 20), watched: 500, item: item)
+            with { Title = "Pilot", Season = 1, Episode = 1, StartPositionSeconds = 0, EndPositionSeconds = 500 };
+        var imported = Ep(null, "Show A", At(3, 2, 20), watched: 500)
+            with { ItemId = null, Title = "Pilot", Season = 1, Episode = 1, EndPositionSeconds = 1000 };
+        var stats = WrappedCalculator.Compute([recorded, imported], 2026, Denver);
+        Assert.Equal(1, stats.Episodes);
+    }
+
+    [Fact]
     public void EmptyInputGivesEmptyStats()
     {
         var stats = WrappedCalculator.Compute([], 2026, Denver);

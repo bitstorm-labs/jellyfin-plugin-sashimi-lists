@@ -104,7 +104,14 @@ public sealed class PlayStoreTests : IDisposable
         Assert.Equal("438631", r.ProviderIds["Tmdb"]);
         Assert.Equal(p.ItemId!.Value.ToString("N"), r.ItemKey);
         Assert.Equal("mv:Dune|2021", (p with { ItemId = null }).ItemKey);
-        Assert.Equal("ep:Show|1|2", (p with { ItemId = null, Kind = PlayKind.Episode, SeriesName = "Show", Season = 1, Episode = 2 }).ItemKey);
+        Assert.Equal("ep:Show|1|2|Dune", (p with { ItemId = null, Kind = PlayKind.Episode, SeriesName = "Show", Season = 1, Episode = 2 }).ItemKey);
+    }
+
+    [Fact]
+    public void UnnumberedEpisodesKeepSeparateKeys()
+    {
+        var ep = Play("jf:e") with { ItemId = null, Kind = PlayKind.Episode, SeriesName = "Show" };
+        Assert.NotEqual(ep.ItemKey, (ep with { Title = "Another" }).ItemKey);
     }
 
     [Fact]

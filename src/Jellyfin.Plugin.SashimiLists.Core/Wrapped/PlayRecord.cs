@@ -29,7 +29,10 @@ public sealed record PlayRecord(
     IReadOnlyList<string> Genres,
     IReadOnlyDictionary<string, string> ProviderIds)
 {
-    /// <summary>Stable identity of the title across plays and imports.</summary>
+    /// <summary>
+    /// Stable identity of the title across plays and imports. Unmatched episodes include the
+    /// title so episodes without season/episode numbers don't collapse into one.
+    /// </summary>
     public string ItemKey => ItemId?.ToString("N")
-        ?? (Kind == PlayKind.Episode ? $"ep:{SeriesName}|{Season}|{Episode}" : $"mv:{Title}|{Year}");
+        ?? (Kind == PlayKind.Episode ? $"ep:{SeriesName}|{Season}|{Episode}|{Title}" : $"mv:{Title}|{Year}");
 }

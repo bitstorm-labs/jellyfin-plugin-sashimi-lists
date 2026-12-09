@@ -36,7 +36,7 @@ public static class WrappedCalculator
         ArgumentNullException.ThrowIfNull(zone);
 
         // Filter to the year first so a viewing can't straddle the year boundary.
-        var local = plays
+        var local = Identities.Resolve(plays)
             .Select(p => (Play: p, Start: TimeZoneInfo.ConvertTime(p.StartedAt, zone)))
             .Where(x => x.Start.Year == year)
             .ToList();
@@ -47,25 +47,26 @@ public static class WrappedCalculator
             .ToList();
 
         var total = sittings.Sum(x => x.Seconds);
-        var since = local.Count == 0 ? (DateOnly?)null : local.Min(x => DateOnly.FromDateTime(x.Start.DateTime));
+        var since = sittings.Count == 0 ? (DateOnly?)null : sittings.Min(x => DateOnly.FromDateTime(x.Start.DateTime));
 
         var counted = viewings.Where(v => v.Counted).ToList();
         var episodeViewings = counted.Where(v => v.First.Kind == PlayKind.Episode).ToList();
         var movieViewings = counted.Where(v => v.First.Kind == PlayKind.Movie).ToList();
 
-        var episodeCounts = episodeViewings.GroupBy(v => ShowKey(v.First)).ToDictionary(g => g.Key, g => g.Count());
+        // Episodes with neither a series id nor a series name count in the totals but
+        // can't be ranked as a show.
+        var episodeCounts = episodeViewings
+            .Where(v => ShowKey(v.First) is not null)
+            .GroupBy(v => ShowKey(v.First)!)
+            .ToDictionary(g => g.Key, g => g.Count());
         var topShows = sittings
-            .Where(x => x.Play.Kind == PlayKind.Episode)
-            .GroupBy(x => ShowKey(x.Play))
-            .Select(g =>
-            {
-                var any = g.First().Play;
-                return new ShowStat(
-                    any.SeriesId?.ToString("N"),
-                    any.SeriesName ?? any.Title,
-                    g.Sum(x => x.Seconds),
-                    episodeCounts.GetValueOrDefault(g.Key));
-            })
+            .Where(x => x.Play.Kind == PlayKind.Episode && ShowKey(x.Play) is not null)
+            .GroupBy(x => ShowKey(x.Play)!)
+            .Select(g => new ShowStat(
+                g.Select(x => x.Play.SeriesId).FirstOrDefault(id => id is not null)?.ToString("N"),
+                g.Select(x => x.Play.SeriesName).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? string.Empty,
+                g.Sum(x => x.Seconds),
+                episodeCounts.GetValueOrDefault(g.Key)))
             .OrderByDescending(s => s.Seconds)
             .ThenBy(s => s.Name, StringComparer.Ordinal)
             .Take(TopShowCount)
@@ -80,7 +81,10 @@ public static class WrappedCalculator
             .OrderByDescending(g => g.Count())
             .ThenByDescending(g => movieSeconds[g.Key])
             .ThenBy(g => g.First().First.Title, StringComparer.Ordinal)
-            .Select(g => new MovieStat(g.First().First.ItemId?.ToString("N"), g.First().First.Title, g.Count()))
+            .Select(g => new MovieStat(
+                g.Select(v => v.First.ItemId).FirstOrDefault(id => id is not null)?.ToString("N"),
+                g.First().First.Title,
+                g.Count()))
             .FirstOrDefault();
 
         var topGenre = sittings
@@ -118,8 +122,10 @@ public static class WrappedCalculator
             LongestStreak(byDay));
     }
 
-    private static string ShowKey(PlayRecord p) =>
-        p.SeriesId?.ToString("N") ?? p.SeriesName ?? p.Title;
+    /// <summary>Null when the episode names no show. Names compare case-insensitively.</summary>
+    private static string? ShowKey(PlayRecord p) =>
+        p.SeriesId?.ToString("N")
+        ?? (string.IsNullOrWhiteSpace(p.SeriesName) ? null : "name:" + p.SeriesName.Trim().ToUpperInvariant());
 
     private static string? ViewerType(Dictionary<int, double> byHour)
     {
