@@ -1,4 +1,3 @@
-using System.Globalization;
 using Jellyfin.Plugin.SashimiLists.Core.Watchlist;
 using Jellyfin.Plugin.SashimiLists.Core.Wrapped;
 using MediaBrowser.Controller.Entities;
@@ -63,11 +62,9 @@ public sealed class PlaybackRecorder : IHostedService
         var now = _clock.Now;
         var startPos = Seconds(e.PlaybackPositionTicks) ?? 0;
         var itemId = e.Item.Id;
-        var users = e.Users.Select(u => u.Id).ToList();
-        var session = SessionKey(e);
-        foreach (var userId in users)
+        foreach (var user in e.Users)
         {
-            _tracker.Started(TrackerKey(session, userId), userId, itemId, startPos, now);
+            _tracker.Started(PlayKeys.Tracker(e.PlaySessionId, e.Session?.Id, itemId, user.Id), user.Id, itemId, startPos, now);
         }
     }
 
@@ -81,42 +78,44 @@ public sealed class PlaybackRecorder : IHostedService
         var now = _clock.Now;
         var item = e.Item;
         var endPos = Seconds(e.PlaybackPositionTicks);
-        var users = e.Users.Select(u => u.Id).ToList();
-        var session = SessionKey(e);
+
+        // Pair on the event thread, so a fast restart of the same item can't claim the old sitting.
+        var sittings = new List<(Guid UserId, string Key, DateTimeOffset StartedAt, double StartPos)>();
+        foreach (var user in e.Users)
+        {
+            if (_tracker.Stopped(PlayKeys.Tracker(e.PlaySessionId, e.Session?.Id, item.Id, user.Id)) is { } s)
+            {
+                sittings.Add((user.Id, PlayKeys.Record(e.PlaySessionId, e.Session?.Id, item.Id, user.Id, s.StartedAt), s.StartedAt, s.StartPos));
+            }
+        }
+
+        if (sittings.Count == 0)
+        {
+            return;
+        }
 
         // Off the event thread: the store writes files.
         _ = Task.Run(() =>
         {
-            foreach (var userId in users)
+            foreach (var sitting in sittings)
             {
                 try
                 {
-                    Record(session, userId, item, endPos, now);
+                    var span = Math.Max(0, (now - sitting.StartedAt).TotalSeconds);
+                    var watched = endPos is { } end ? Math.Max(0, Math.Min(span, end - sitting.StartPos)) : 0;
+                    var record = Snapshot(sitting.Key, item, sitting.StartedAt, now, sitting.StartPos, endPos, watched);
+                    _store.MarkCutOver(now);
+                    _store.Add(sitting.UserId, record);
                 }
                 catch (Exception ex)
                 {
                     _logger.LogWarning(
                         "Recording a play for user {UserId} failed: {Error}",
-                        userId.ToString("N"),
+                        sitting.UserId.ToString("N"),
                         ex.GetType().Name);
                 }
             }
         });
-    }
-
-    private void Record(string session, Guid userId, BaseItem item, double? endPos, DateTimeOffset now)
-    {
-        if (_tracker.Stopped(TrackerKey(session, userId)) is not { } sitting)
-        {
-            return;
-        }
-
-        var span = Math.Max(0, (now - sitting.StartedAt).TotalSeconds);
-        var watched = endPos is { } end ? Math.Max(0, Math.Min(span, end - sitting.StartPos)) : 0;
-
-        var record = Snapshot(TrackerKey(session, userId), item, sitting.StartedAt, now, sitting.StartPos, endPos, watched);
-        _store.MarkCutOver(now);
-        _store.Add(userId, record);
     }
 
     private static PlayRecord Snapshot(
@@ -149,16 +148,6 @@ public sealed class PlaybackRecorder : IHostedService
             [.. genres],
             new Dictionary<string, string>(item.ProviderIds ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase));
     }
-
-    /// <summary>The play session id, or session + item when the client sent none, so keys are never empty.</summary>
-    private static string SessionKey(PlaybackProgressEventArgs e) =>
-        !string.IsNullOrEmpty(e.PlaySessionId)
-            ? e.PlaySessionId
-            : (e.Session?.Id ?? "nosession") + "-" + e.Item.Id.ToString("N", CultureInfo.InvariantCulture);
-
-    /// <summary>Doubles as the record key: one record per sitting per user.</summary>
-    private static string TrackerKey(string session, Guid userId) =>
-        "jf:" + session + ":" + userId.ToString("N", CultureInfo.InvariantCulture);
 
     private static double? Seconds(long? ticks) => ticks is { } t ? t / TicksPerSecond : null;
 }
