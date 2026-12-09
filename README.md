@@ -267,7 +267,7 @@ Linux the directory is `0700` and each file `0600`, owned by the Jellyfin
 process. No endpoint returns a token, and the plugin never logs one. Back up or
 restore these files like the rest of the data directory.
 
-Wrapped keeps `sashimi-lists/plays/<userId>/<year>.json` (recorded and imported
+Wrapped keeps `sashimi-lists/plays/<userId, no dashes>/<year>.json` (recorded and imported
 plays, by UTC year) and `sashimi-lists/plays/cutover.json` (when recording began).
 
 ## Wrapped API

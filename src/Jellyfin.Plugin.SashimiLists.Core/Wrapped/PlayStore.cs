@@ -26,8 +26,8 @@ public interface IPlayStore
 }
 
 /// <summary>
-/// <c>plays/{userId:N}/{year}.json</c> per user and UTC year, plus a shared
-/// <c>cutover.json</c>. Same discipline as <c>FileWatchlistStore</c>: temp file then
+/// <c>{root}/{userId:N}/{year}.json</c> per user and UTC year, plus a shared
+/// <c>{root}/cutover.json</c>. Same discipline as <c>FileWatchlistStore</c>: temp file then
 /// move, a lock per user, Unix directories 0700 and files 0600.
 /// </summary>
 public sealed class FilePlayStore(string directory) : IPlayStore
@@ -126,7 +126,7 @@ public sealed class FilePlayStore(string directory) : IPlayStore
 
     private object LockFor(Guid userId) => _locks.GetOrAdd(userId, _ => new object());
 
-    private string UserDir(Guid userId) => Path.Combine(directory, "plays", userId.ToString("N"));
+    private string UserDir(Guid userId) => Path.Combine(directory, userId.ToString("N"));
 
     private string YearPath(Guid userId, int year) =>
         Path.Combine(UserDir(userId), year.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".json");

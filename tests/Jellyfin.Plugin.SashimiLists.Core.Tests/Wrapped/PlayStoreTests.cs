@@ -27,6 +27,16 @@ public sealed class PlayStoreTests : IDisposable
     }
 
     [Fact]
+    public void FilesLiveDirectlyUnderTheRoot()
+    {
+        var store = new FilePlayStore(_dir);
+        store.Add(Alice, Play("jf:1"));
+        store.MarkCutOver(DateTimeOffset.UtcNow);
+        Assert.True(File.Exists(Path.Combine(_dir, Alice.ToString("N"), "2026.json")));
+        Assert.True(File.Exists(Path.Combine(_dir, "cutover.json")));
+    }
+
+    [Fact]
     public void AddSkipsDuplicateKeys()
     {
         var store = new FilePlayStore(_dir);
