@@ -40,7 +40,20 @@ public sealed class PlaybackRecorder : IHostedService
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
+        // Cut-over is when recording begins, before any sitting can start: a play that starts
+        // later is recorded, so imports must not cover it. Write-once, so a restart keeps the
+        // original moment. If the write fails here, the first recorded stop retries it.
+        try
+        {
+            _store.MarkCutOver(_clock.Now);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Marking the Wrapped cut-over failed: {Error}", ex.GetType().Name);
+        }
+
         _sessionManager.PlaybackStart += OnPlaybackStart;
+        _sessionManager.PlaybackProgress += OnPlaybackProgress;
         _sessionManager.PlaybackStopped += OnPlaybackStopped;
         return Task.CompletedTask;
     }
@@ -48,6 +61,7 @@ public sealed class PlaybackRecorder : IHostedService
     public Task StopAsync(CancellationToken cancellationToken)
     {
         _sessionManager.PlaybackStart -= OnPlaybackStart;
+        _sessionManager.PlaybackProgress -= OnPlaybackProgress;
         _sessionManager.PlaybackStopped -= OnPlaybackStopped;
         return Task.CompletedTask;
     }
@@ -68,6 +82,21 @@ public sealed class PlaybackRecorder : IHostedService
         }
     }
 
+    private void OnPlaybackProgress(object? sender, PlaybackProgressEventArgs e)
+    {
+        if (e.Item is not (Movie or Episode) || e.Users is not { Count: > 0 } || Seconds(e.PlaybackPositionTicks) is not { } pos)
+        {
+            return;
+        }
+
+        var now = _clock.Now;
+        var itemId = e.Item.Id;
+        foreach (var user in e.Users)
+        {
+            _tracker.Progress(PlayKeys.Tracker(e.PlaySessionId, e.Session?.Id, itemId, user.Id), pos, now);
+        }
+    }
+
     private void OnPlaybackStopped(object? sender, PlaybackStopEventArgs e)
     {
         if (e.Item is not (Movie or Episode) || e.Users is not { Count: > 0 })
@@ -77,15 +106,25 @@ public sealed class PlaybackRecorder : IHostedService
 
         var now = _clock.Now;
         var item = e.Item;
-        var endPos = Seconds(e.PlaybackPositionTicks);
+        var stopPos = Seconds(e.PlaybackPositionTicks);
 
-        // Pair on the event thread, so a fast restart of the same item can't claim the old sitting.
-        var sittings = new List<(Guid UserId, string Key, DateTimeOffset StartedAt, double StartPos)>();
+        // Jellyfin may raise session events on pool threads, so events can arrive in any
+        // order; the tracker is thread-safe and a stop with no open sitting is ignored. Pair
+        // here, inside the handler, rather than in the background task below, so the sitting
+        // is claimed before a quick restart of the same item can open a new one.
+        var sittings = new List<(Guid UserId, string Key, DateTimeOffset StartedAt, double StartPos, double? EndPos)>();
         foreach (var user in e.Users)
         {
             if (_tracker.Stopped(PlayKeys.Tracker(e.PlaySessionId, e.Session?.Id, item.Id, user.Id)) is { } s)
             {
-                sittings.Add((user.Id, PlayKeys.Record(e.PlaySessionId, e.Session?.Id, item.Id, user.Id, s.StartedAt), s.StartedAt, s.StartPos));
+                // Some clients stop without a position: fall back to the last progress report.
+                var endPos = stopPos ?? s.LastPos;
+                if (endPos is null)
+                {
+                    _logger.LogInformation("Stop without position for user {UserId}; recording 0 seconds", user.Id.ToString("N"));
+                }
+
+                sittings.Add((user.Id, PlayKeys.Record(e.PlaySessionId, e.Session?.Id, item.Id, user.Id, s.StartedAt), s.StartedAt, s.StartPos, endPos));
             }
         }
 
@@ -102,9 +141,11 @@ public sealed class PlaybackRecorder : IHostedService
                 try
                 {
                     var span = Math.Max(0, (now - sitting.StartedAt).TotalSeconds);
-                    var watched = endPos is { } end ? Math.Max(0, Math.Min(span, end - sitting.StartPos)) : 0;
-                    var record = Snapshot(sitting.Key, item, sitting.StartedAt, now, sitting.StartPos, endPos, watched);
-                    _store.MarkCutOver(now);
+                    var watched = sitting.EndPos is { } end ? Math.Max(0, Math.Min(span, end - sitting.StartPos)) : 0;
+                    var record = Snapshot(sitting.Key, item, sitting.StartedAt, now, sitting.StartPos, sitting.EndPos, watched);
+
+                    // Normally a no-op (StartAsync marked it); retries if that write failed.
+                    _store.MarkCutOver(sitting.StartedAt);
                     _store.Add(sitting.UserId, record);
                 }
                 catch (Exception ex)
