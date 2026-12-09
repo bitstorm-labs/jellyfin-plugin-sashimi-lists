@@ -60,27 +60,39 @@ public sealed class FilePlayStore(string directory) : IPlayStore
     public int AddMany(Guid userId, IEnumerable<PlayRecord> plays)
     {
         ArgumentNullException.ThrowIfNull(plays);
+        var batch = plays.ToList();
+        foreach (var play in batch)
+        {
+            if (string.IsNullOrEmpty(play?.Key))
+            {
+                throw new ArgumentException("A play needs a non-empty Key.", nameof(plays));
+            }
+        }
+
         var added = 0;
         lock (LockFor(userId))
         {
-            foreach (var group in plays.GroupBy(p => p.StartedAt.UtcDateTime.Year))
+            // A key's StartedAt can shift across a year boundary between runs, so look for
+            // it in the neighbour years too (the range Read uses) and across the whole batch.
+            var years = batch.Select(p => p.StartedAt.UtcDateTime.Year).Distinct().ToList();
+            var files = years.SelectMany(y => new[] { y - 1, y, y + 1 }).Distinct()
+                .ToDictionary(y => y, y => Load(userId, y));
+            var seen = new HashSet<string>(files.Values.SelectMany(l => l.Select(p => p.Key)), StringComparer.Ordinal);
+            var dirty = new HashSet<int>();
+            foreach (var play in batch)
             {
-                var list = Load(userId, group.Key);
-                var keys = new HashSet<string>(list.Select(p => p.Key), StringComparer.Ordinal);
-                var before = list.Count;
-                foreach (var play in group)
+                if (seen.Add(play.Key))
                 {
-                    if (keys.Add(play.Key))
-                    {
-                        list.Add(play);
-                    }
+                    var year = play.StartedAt.UtcDateTime.Year;
+                    files[year].Add(play);
+                    dirty.Add(year);
+                    added++;
                 }
+            }
 
-                if (list.Count > before)
-                {
-                    Save(UserDir(userId), YearPath(userId, group.Key), list);
-                    added += list.Count - before;
-                }
+            foreach (var year in dirty)
+            {
+                Save(UserDir(userId), YearPath(userId, year), files[year]);
             }
         }
 

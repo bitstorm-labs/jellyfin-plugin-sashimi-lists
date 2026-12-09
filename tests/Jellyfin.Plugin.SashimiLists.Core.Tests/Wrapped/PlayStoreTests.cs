@@ -96,4 +96,28 @@ public sealed class PlayStoreTests : IDisposable
         Assert.Equal("mv:Dune|2021", (p with { ItemId = null }).ItemKey);
         Assert.Equal("ep:Show|1|2", (p with { ItemId = null, Kind = PlayKind.Episode, SeriesName = "Show", Season = 1, Episode = 2 }).ItemKey);
     }
+
+    [Fact]
+    public void KeyShiftingAcrossYearBoundaryIsNotStoredTwice()
+    {
+        var store = new FilePlayStore(_dir);
+        var dec = new DateTimeOffset(2026, 12, 31, 23, 30, 0, TimeSpan.Zero);
+        var jan = new DateTimeOffset(2027, 1, 1, 0, 30, 0, TimeSpan.Zero);
+        Assert.True(store.Add(Alice, Play("imp:1", dec)));
+        Assert.False(store.Add(Alice, Play("imp:1", jan)));
+        Assert.Single(store.Read(Alice, 2026));
+
+        Assert.Equal(1, store.AddMany(Bob, [Play("imp:2", dec), Play("imp:2", jan)]));
+        Assert.Single(store.Read(Bob, 2026));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(null)]
+    public void EmptyKeyIsRejected(string? key)
+    {
+        var store = new FilePlayStore(_dir);
+        Assert.Throws<ArgumentException>(() => store.Add(Alice, Play(key!)));
+        Assert.Throws<ArgumentException>(() => store.AddMany(Alice, [Play(key!)]));
+    }
 }
