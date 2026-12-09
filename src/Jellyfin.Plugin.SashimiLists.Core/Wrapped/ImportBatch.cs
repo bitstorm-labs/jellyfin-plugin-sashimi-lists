@@ -23,6 +23,7 @@ public sealed record ImportPlayDto(
 public static class ImportBatch
 {
     public const int MaxPlays = 5000;
+    private const double MaxWatchedSeconds = 86400;
 
     public static (List<(Guid User, PlayRecord Play)> Accepted, List<string> Rejected) Validate(
         IEnumerable<ImportPlayDto> plays,
@@ -42,10 +43,10 @@ public static class ImportBatch
 
         foreach (var dto in list)
         {
-            var (user, play, reason) = Check(dto, userExists, cutOver);
+            var (user, play, reason) = dto is null ? (default, null, "missing play") : Check(dto, userExists, cutOver);
             if (play is null)
             {
-                rejected.Add($"{dto.SourceId}: {reason}");
+                rejected.Add($"{dto?.SourceId ?? "<null>"}: {reason}");
             }
             else
             {
@@ -83,16 +84,26 @@ public static class ImportBatch
             return (default, null, "after cut-over");
         }
 
-        if (!double.IsFinite(d.WatchedSeconds) || d.WatchedSeconds < 0)
+        if (!double.IsFinite(d.WatchedSeconds) || d.WatchedSeconds < 0 || d.WatchedSeconds > MaxWatchedSeconds)
         {
             return (default, null, "invalid watchedSeconds");
+        }
+
+        DateTimeOffset ended;
+        try
+        {
+            ended = d.StartedAt.AddSeconds(d.WatchedSeconds);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return (default, null, "invalid startedAt");
         }
 
         var play = new PlayRecord(
             d.Source + ":" + d.SourceId,
             kind,
             d.StartedAt,
-            d.StartedAt.AddSeconds(d.WatchedSeconds),
+            ended,
             null,
             d.EndPositionSeconds,
             d.WatchedSeconds,

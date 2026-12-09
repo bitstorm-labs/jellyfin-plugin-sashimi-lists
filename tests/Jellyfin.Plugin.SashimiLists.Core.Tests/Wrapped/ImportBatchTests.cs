@@ -82,4 +82,28 @@ public sealed class ImportBatchTests
         Assert.Single(Run(plays.Take(5000).Take(1)).Accepted);
         Assert.Equal(5000, Run(plays.Take(5000)).Accepted.Count);
     }
+
+    [Fact]
+    public void RejectsHugeWatchedAndOverflowingStartWithoutFailingBatch()
+    {
+        var (acc, rej) = Run(new[]
+        {
+            Dto(watched: 1e300),
+            Dto(watched: 86401, sourceId: "s2"),
+            Dto(started: DateTimeOffset.MaxValue.AddSeconds(-10), watched: 600, sourceId: "s3"),
+            Dto(watched: 86400, sourceId: "s4"),
+        });
+        Assert.Equal("plex:s4", Assert.Single(acc).Play.Key);
+        Assert.Equal(3, rej.Count);
+        Assert.Equal("s1: invalid watchedSeconds", rej[0]);
+        Assert.Equal("s3: invalid startedAt", rej[2]);
+    }
+
+    [Fact]
+    public void NullElementIsRejectedNotThrown()
+    {
+        var (acc, rej) = Run(new ImportPlayDto[] { null!, Dto() });
+        Assert.Single(acc);
+        Assert.Equal("<null>: missing play", Assert.Single(rej));
+    }
 }

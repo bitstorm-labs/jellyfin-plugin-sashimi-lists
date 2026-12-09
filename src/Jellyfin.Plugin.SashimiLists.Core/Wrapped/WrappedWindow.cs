@@ -26,7 +26,7 @@ public static class WrappedWindow
         {
             return TimeZoneInfo.FindSystemTimeZoneById(iana);
         }
-        catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException)
+        catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException or ArgumentException or System.Security.SecurityException)
         {
             return fallback;
         }

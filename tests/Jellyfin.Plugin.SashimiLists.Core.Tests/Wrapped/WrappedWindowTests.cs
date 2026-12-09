@@ -43,6 +43,7 @@ public sealed class WrappedWindowTests
     {
         Assert.Same(TimeZoneInfo.Utc, WrappedWindow.ZoneOr("Mars/Base", TimeZoneInfo.Utc));
         Assert.Same(TimeZoneInfo.Utc, WrappedWindow.ZoneOr(null, TimeZoneInfo.Utc));
+        Assert.Same(TimeZoneInfo.Utc, WrappedWindow.ZoneOr("bad\0zone", TimeZoneInfo.Utc));
         Assert.Equal("America/Denver", WrappedWindow.ZoneOr("America/Denver", TimeZoneInfo.Utc).Id);
     }
 }
