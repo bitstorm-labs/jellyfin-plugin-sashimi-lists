@@ -10,4 +10,11 @@ public static class CallerClaim
     /// </summary>
     public static bool TryParse(string? claim, out Guid userId)
         => Guid.TryParse(claim, out userId) && userId != Guid.Empty;
+
+    /// <summary>
+    /// A request made with a server API key, which Jellyfin gives the Administrator role:
+    /// the <c>Jellyfin-IsApiKey</c> claim is true and the caller is in that role.
+    /// </summary>
+    public static bool IsAdminApiKey(string? isApiKeyClaim, bool inAdministratorRole)
+        => inAdministratorRole && bool.TryParse(isApiKeyClaim, out var isKey) && isKey;
 }

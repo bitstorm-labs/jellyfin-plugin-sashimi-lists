@@ -1,6 +1,6 @@
 {
   "category": "General",
-  "changelog": "Wrapped lists every earlier year a user has a Wrapped for (pastYears), and those years open while the current Wrapped season is open.",
+  "changelog": "Wrapped lists every earlier year a user has a Wrapped for (pastYears), and those years open while the current Wrapped season is open. The Wrapped import and cut-over also accept the server's API key.",
   "description": "Tells signed-in users who owns a playlist they can see, so shared lists keep their creator even after Jellyfin drops a playlist's shares, and keeps each user's Watchlist, which can hold titles not on the server and can sync with their own Plex watchlist.",
   "guid": "d95b4484-62cb-4873-92c5-66a65b86b420",
   "name": "Sashimi Lists",

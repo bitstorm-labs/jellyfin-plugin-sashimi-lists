@@ -26,6 +26,10 @@ public class WrappedController : ControllerBase
     // Jellyfin.Api.Constants.InternalClaimTypes.UserId; Jellyfin.Api isn't a plugin reference.
     private const string UserIdClaim = "Jellyfin-UserId";
 
+    // Jellyfin.Api.Constants.InternalClaimTypes.IsApiKey and UserRoles.Administrator.
+    private const string IsApiKeyClaim = "Jellyfin-IsApiKey";
+    private const string AdministratorRole = "Administrator";
+
     private const int MinYear = 1970;
     private const int MaxYear = 9998;
 
@@ -74,7 +78,7 @@ public class WrappedController : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public IActionResult Import([FromBody] ImportPlayDto[]? plays)
     {
-        if (!TryGetCaller(out _, out var isAdmin))
+        if (!TryGetAdminOrApiKey(out var isAdmin))
         {
             return Unauthorized();
         }
@@ -110,7 +114,7 @@ public class WrappedController : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public IActionResult CutOver()
     {
-        if (!TryGetCaller(out _, out var isAdmin))
+        if (!TryGetAdminOrApiKey(out var isAdmin))
         {
             return Unauthorized();
         }
@@ -120,6 +124,18 @@ public class WrappedController : ControllerBase
 
     private static JsonResult Json(object value)
         => new(value, WrappedContract.JsonOptions) { StatusCode = StatusCodes.Status200OK };
+
+    /// <summary>A signed-in user (admin or not), or the server's API key, which counts as admin.</summary>
+    private bool TryGetAdminOrApiKey(out bool isAdmin)
+    {
+        if (CallerClaim.IsAdminApiKey(User.FindFirstValue(IsApiKeyClaim), User.IsInRole(AdministratorRole)))
+        {
+            isAdmin = true;
+            return true;
+        }
+
+        return TryGetCaller(out _, out isAdmin);
+    }
 
     private bool TryGetCaller(out Guid user, out bool isAdmin)
     {
