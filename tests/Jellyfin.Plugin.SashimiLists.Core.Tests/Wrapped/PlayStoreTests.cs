@@ -37,6 +37,17 @@ public sealed class PlayStoreTests : IDisposable
     }
 
     [Fact]
+    public void YearsListsTheUtcYearFilesNewestFirst()
+    {
+        var store = new FilePlayStore(_dir);
+        Assert.Empty(store.Years(Alice));
+        store.Add(Alice, Play("jf:a", new DateTimeOffset(2024, 3, 1, 0, 0, 0, TimeSpan.Zero)));
+        store.Add(Alice, Play("jf:b", new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero)));
+        File.WriteAllText(Path.Combine(_dir, Alice.ToString("N"), "2025.json.corrupt-20261201000000"), "x");
+        Assert.Equal(new[] { 2026, 2024 }, store.Years(Alice));
+    }
+
+    [Fact]
     public void AddSkipsDuplicateKeys()
     {
         var store = new FilePlayStore(_dir);

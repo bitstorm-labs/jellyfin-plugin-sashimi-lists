@@ -294,6 +294,11 @@ get stats (`preview: true`); everyone else gets `window.open: false` and empty
 stats. Administrators outside the window get `window.open: true` together
 with `preview: true`. A `year` outside 1970-9998 is a `400`.
 
+Since 0.5.0. `pastYears` lists the caller's earlier years with an eligible
+Wrapped, newest first (empty when no stats are shown). While the current
+season is open, an earlier `year` opens too, so clients can show one card per
+year; outside the season earlier years are closed like any other.
+
 Fields: `year`, `window { opens, closes, open }`, `preview`, `eligible`,
 `since` (date of the first sitting of at least 1 minute), `totalSeconds`, `episodes`, `movies`,
 `showOfYear { id, name, seconds, episodes }`, `topShows [{ id, name, seconds }]`,

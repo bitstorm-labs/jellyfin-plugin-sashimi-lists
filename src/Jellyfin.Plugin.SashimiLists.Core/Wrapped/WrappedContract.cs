@@ -16,7 +16,8 @@ public static class WrappedContract
     /// Non-admins outside the window get no stats. Admins always get stats; outside the
     /// window the response says so with <c>window.open</c> true and <c>preview</c> true.
     /// </summary>
-    public static WrappedDto ToDto(int year, WindowInfo window, bool isAdmin, WrappedStats? stats)
+    public static WrappedDto ToDto(int year, WindowInfo window, bool isAdmin, WrappedStats? stats,
+        IReadOnlyList<int>? pastYears = null)
     {
         ArgumentNullException.ThrowIfNull(window);
         var showStats = window.Open || isAdmin;
@@ -25,7 +26,7 @@ public static class WrappedContract
         var windowDto = new WrappedWindowDto(Date(window.Opens), Date(window.Closes), showStats);
         if (shown is null)
         {
-            return new WrappedDto(year, windowDto, preview, false, null, 0, 0, 0, null, [], null, null, null, null, null, 0);
+            return new WrappedDto(year, windowDto, preview, false, null, 0, 0, 0, null, [], null, null, null, null, null, 0, []);
         }
 
         return new WrappedDto(
@@ -44,7 +45,8 @@ public static class WrappedContract
             shown.ViewerType,
             shown.PeakHour,
             shown.BiggestDay is { } b ? new BiggestDayDto(Date(b.Date), Whole(b.Seconds)) : null,
-            shown.LongestStreakDays);
+            shown.LongestStreakDays,
+            pastYears ?? []);
     }
 
     private static string Date(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -68,7 +70,8 @@ public sealed record WrappedDto(
     [property: JsonPropertyName("viewerType")] string? ViewerType,
     [property: JsonPropertyName("peakHour")] int? PeakHour,
     [property: JsonPropertyName("biggestDay")] BiggestDayDto? BiggestDay,
-    [property: JsonPropertyName("longestStreakDays")] int LongestStreakDays);
+    [property: JsonPropertyName("longestStreakDays")] int LongestStreakDays,
+    [property: JsonPropertyName("pastYears")] IReadOnlyList<int> PastYears);
 
 public sealed record WrappedWindowDto(
     [property: JsonPropertyName("opens")] string Opens,

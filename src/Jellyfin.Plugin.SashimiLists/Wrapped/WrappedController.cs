@@ -60,10 +60,12 @@ public class WrappedController : ControllerBase
 
         var (resolvedYear, window) = WrappedWindow.For(DateOnly.FromDateTime(_clock.Now.LocalDateTime), year);
         var zone = WrappedWindow.ZoneOr(tz, TimeZoneInfo.Local);
-        var stats = window.Open || isAdmin
+        var shows = window.Open || isAdmin;
+        var stats = shows
             ? WrappedCalculator.Compute(_store.Read(user, resolvedYear), resolvedYear, zone)
             : null;
-        return Json(WrappedContract.ToDto(resolvedYear, window, isAdmin, stats));
+        var pastYears = shows ? WrappedYears.Past(_store, user, resolvedYear, zone) : [];
+        return Json(WrappedContract.ToDto(resolvedYear, window, isAdmin, stats, pastYears));
     }
 
     [HttpPost("Import")]

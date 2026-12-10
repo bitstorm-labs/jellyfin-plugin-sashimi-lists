@@ -23,6 +23,9 @@ public interface IPlayStore
 
     /// <summary>Sets <see cref="CutOver"/> the first time only.</summary>
     void MarkCutOver(DateTimeOffset at);
+
+    /// <summary>The UTC years the user has a play file for, newest first.</summary>
+    IReadOnlyList<int> Years(Guid userId);
 }
 
 /// <summary>
@@ -104,6 +107,25 @@ public sealed class FilePlayStore(string directory) : IPlayStore
         lock (LockFor(userId))
         {
             return [.. Enumerable.Range(year - 1, 3).SelectMany(y => Load(userId, y))];
+        }
+    }
+
+    public IReadOnlyList<int> Years(Guid userId)
+    {
+        lock (LockFor(userId))
+        {
+            var dir = UserDir(userId);
+            if (!Directory.Exists(dir))
+            {
+                return [];
+            }
+
+            return [.. Directory.EnumerateFiles(dir, "*.json")
+                .Select(f => int.TryParse(Path.GetFileNameWithoutExtension(f), System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out var y) ? y : 0)
+                .Where(y => y > 0)
+                .Distinct()
+                .OrderDescending()];
         }
     }
 
