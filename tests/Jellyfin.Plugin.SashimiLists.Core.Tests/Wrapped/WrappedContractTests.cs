@@ -57,7 +57,7 @@ public sealed class WrappedContractTests
         using var doc = JsonDocument.Parse(json);
         var r = doc.RootElement;
         Assert.Equal(
-            new[] { "year", "window", "preview", "eligible", "since", "totalSeconds", "episodes", "movies", "showOfYear", "topShows", "movieOfYear", "topGenre", "viewerType", "peakHour", "biggestDay", "longestStreakDays" },
+            new[] { "year", "window", "preview", "eligible", "since", "totalSeconds", "episodes", "movies", "showOfYear", "topShows", "movieOfYear", "topGenre", "viewerType", "peakHour", "biggestDay", "longestStreakDays", "pastYears" },
             r.EnumerateObject().Select(p => p.Name).ToArray());
         Assert.Equal(new[] { "opens", "closes", "open" }, r.GetProperty("window").EnumerateObject().Select(p => p.Name).ToArray());
         Assert.Equal("2026-12-01", r.GetProperty("window").GetProperty("opens").GetString());
@@ -76,5 +76,23 @@ public sealed class WrappedContractTests
         Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("showOfYear").ValueKind);
         Assert.Equal(JsonValueKind.Array, doc.RootElement.GetProperty("topShows").ValueKind);
         Assert.False(doc.RootElement.GetProperty("eligible").GetBoolean());
+    }
+
+    // 2026-12-10: every year a viewer has a Wrapped for shows in the row, during Wrapped.
+    [Fact]
+    public void PastYearsRideAlongWhenStatsShow()
+    {
+        var d = WrappedContract.ToDto(2026, Open, false, Stats, [2025, 2024]);
+        Assert.Equal(new[] { 2025, 2024 }, d.PastYears);
+        var json = JsonSerializer.Serialize(d, WrappedContract.JsonOptions);
+        using var doc = JsonDocument.Parse(json);
+        Assert.Equal(2025, doc.RootElement.GetProperty("pastYears")[0].GetInt32());
+    }
+
+    [Fact]
+    public void NoPastYearsWithoutStats()
+    {
+        Assert.Empty(WrappedContract.ToDto(2026, Closed, false, Stats, [2025]).PastYears);
+        Assert.Empty(WrappedContract.ToDto(2026, Open, false, null).PastYears);
     }
 }

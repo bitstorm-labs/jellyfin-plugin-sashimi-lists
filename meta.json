@@ -1,14 +1,14 @@
 {
   "category": "General",
-  "changelog": "Adds Wrapped: per-user year in review for Sashimi clients, recorded from playback, with an admin import for past history.",
+  "changelog": "Wrapped lists every earlier year a user has a Wrapped for (pastYears), and those years open while the current Wrapped season is open.",
   "description": "Tells signed-in users who owns a playlist they can see, so shared lists keep their creator even after Jellyfin drops a playlist's shares, and keeps each user's Watchlist, which can hold titles not on the server and can sync with their own Plex watchlist.",
   "guid": "d95b4484-62cb-4873-92c5-66a65b86b420",
   "name": "Sashimi Lists",
   "overview": "Playlist owner lookups and per-user Watchlists for Sashimi clients.",
   "owner": "Bitstorm Labs",
   "targetAbi": "12.4.0.0",
-  "timestamp": "2026-12-09T20:16:47.0000000Z",
-  "version": "0.4.0.0",
+  "timestamp": "2026-12-10T15:31:43.0000000Z",
+  "version": "0.5.0.0",
   "status": "Active",
   "autoUpdate": false,
   "assemblies": []

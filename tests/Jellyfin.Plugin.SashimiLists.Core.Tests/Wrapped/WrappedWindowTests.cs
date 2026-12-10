@@ -34,8 +34,28 @@ public sealed class WrappedWindowTests
     {
         var (year, w) = WrappedWindow.For(new DateOnly(2027, 1, 5), 2025);
         Assert.Equal(2025, year);
-        Assert.False(w.Open);
         Assert.Equal(new DateOnly(2025, 12, 1), w.Opens);
+    }
+
+    // 2026-12-10, owner: every year shows in the Wrapped row, but only during Wrapped.
+    [Fact]
+    public void PastYearsOpenWhileThisSeasonIsOpen()
+    {
+        Assert.True(WrappedWindow.For(new DateOnly(2026, 12, 10), 2025).Window.Open);
+        Assert.True(WrappedWindow.For(new DateOnly(2027, 1, 5), 2024).Window.Open);
+    }
+
+    [Fact]
+    public void PastYearsStayClosedOutsideTheSeason()
+    {
+        Assert.False(WrappedWindow.For(new DateOnly(2026, 6, 1), 2025).Window.Open);
+        Assert.False(WrappedWindow.For(new DateOnly(2027, 1, 8), 2025).Window.Open);
+    }
+
+    [Fact]
+    public void FutureYearsNeverOpenEarly()
+    {
+        Assert.False(WrappedWindow.For(new DateOnly(2026, 12, 10), 2027).Window.Open);
     }
 
     [Fact]
