@@ -18,4 +18,16 @@ public class CallerClaimTests
     [InlineData("00000000000000000000000000000000")]
     [InlineData("00000000-0000-0000-0000-000000000000")]
     public void No_user_means_no_caller(string? claim) => Assert.False(CallerClaim.TryParse(claim, out _));
+
+    // 2026-12-10: the Wrapped import is a server-side script; the admin API key must do, so no
+    // throwaway admin account has to be made for it.
+    [Theory]
+    [InlineData("True", true, true)]
+    [InlineData("true", true, true)]
+    [InlineData("True", false, false)]
+    [InlineData("False", true, false)]
+    [InlineData(null, true, false)]
+    [InlineData("yes", true, false)]
+    public void Only_an_admin_api_key_counts(string? isApiKey, bool adminRole, bool expected)
+        => Assert.Equal(expected, CallerClaim.IsAdminApiKey(isApiKey, adminRole));
 }

@@ -282,7 +282,7 @@ at least 1 hour watched in the year. Past history comes in through the admin
 import below. Plays of the same show or movie count as one title whether
 they carry a library id or only a name (case-insensitive; a name shared by
 two library titles is left unmerged). Responses are camelCase. A request with no signed-in user (an
-API key) gets `401`.
+API key) gets `401` from `GET /Wrapped`; `Import` and `CutOver` accept the API key.
 
 ### `GET /SashimiLists/Wrapped?year=<yyyy>&tz=<IANA zone>`
 
@@ -307,7 +307,8 @@ Fields: `year`, `window { opens, closes, open }`, `preview`, `eligible`,
 
 ### `POST /SashimiLists/Wrapped/Import`
 
-Administrators only (`403` otherwise). Body: an array of up to 5000 plays:
+Administrators only (`403` otherwise); since 0.5.0 the server's API key also
+works, so a backfill script needs no user account. Body: an array of up to 5000 plays:
 
 ```json
 [{ "source": "plex", "sourceId": "123", "userId": "<jellyfin user id>",
