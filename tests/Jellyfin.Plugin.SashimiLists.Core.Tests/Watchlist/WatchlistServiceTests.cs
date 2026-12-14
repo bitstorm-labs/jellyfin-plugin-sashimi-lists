@@ -216,4 +216,61 @@ public sealed class WatchlistServiceTests : IDisposable
 
         Assert.True(_service.View(Alice).CardDismissed);
     }
+
+    private void Fill(Guid user, int count) => _temp.Store.Update(user, w =>
+    {
+        for (var n = 0; n < count; n++)
+        {
+            w.Entries.Add(new WatchlistEntry
+            {
+                Id = Guid.NewGuid(),
+                Type = WatchlistType.Movie,
+                Title = "t" + n,
+                Ids = new ExternalIds("fill-" + n, null, null),
+            });
+        }
+
+        return 0;
+    });
+
+    // Any signed-in user can add titles and each one is stored on the server, so
+    // adds through the API stop at a cap.
+    [Fact]
+    public void Add_refuses_a_new_title_once_the_watchlist_is_full()
+    {
+        Fill(Alice, WatchlistService.MaxEntries);
+
+        var e = Assert.Throws<WatchlistFullException>(() => _service.Add(Alice, Movie("One more", tmdb: "new")));
+        Assert.Contains("10,000", e.Message, StringComparison.Ordinal);
+        Assert.Equal(WatchlistService.MaxEntries, _temp.Store.Read(Alice).Entries.Count);
+    }
+
+    [Fact]
+    public async Task AddAsync_refuses_a_new_title_once_full_without_looking_up_a_poster()
+    {
+        Fill(Alice, WatchlistService.MaxEntries);
+        var looked = false;
+
+        await Assert.ThrowsAsync<WatchlistFullException>(() => _service.AddAsync(
+            Alice, Movie("One more", tmdb: "new"), _ => { looked = true; return Task.FromResult<string?>(null); }, CancellationToken.None));
+        Assert.False(looked);
+    }
+
+    [Fact]
+    public void Full_watchlist_still_returns_an_existing_title_and_other_users_can_add()
+    {
+        Fill(Alice, WatchlistService.MaxEntries);
+
+        var again = _service.Add(Alice, Movie("t0", tmdb: "fill-0"));
+        Assert.False(again.Added);
+        Assert.True(_service.Add(Bob, Movie("x", tmdb: "1")).Added);
+    }
+
+    [Fact]
+    public void One_below_the_cap_can_still_add()
+    {
+        Fill(Alice, WatchlistService.MaxEntries - 1);
+
+        Assert.True(_service.Add(Alice, Movie("Last one", tmdb: "new")).Added);
+    }
 }

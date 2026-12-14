@@ -111,6 +111,11 @@ Body `{ "type", "title", "year"?, "posterUrl"?, "tmdbId"?, "tvdbId"?, "imdbId"? 
   title is already there.
 - `400` for a type other than `Movie`/`Series`, no title, or no external id,
   a title over 500 characters, or an id over 64 characters (since 0.5.1).
+- `409` with the message "Your watchlist is full (10,000 titles). Remove some
+  to add more." when the title is new and the user already has 10,000 entries
+  (since 0.5.1). Re-adding a title that's already there still returns `200`.
+  The cap applies only to this endpoint: Plex sync imports a user's whole Plex
+  watchlist even past 10,000.
 - A `posterUrl` that isn't absolute http(s), or is over 2048 characters, is dropped. When none is given and
   the title is on the server, the plugin fills it from Jellyfin's remote image
   providers so the tile keeps artwork if the file is later deleted.
@@ -204,7 +209,8 @@ Body `{ "token": "<the user's plex.tv token>", "replace": false }`.
   A successful link starts a sync straight away and clears `plexOptedOut`.
   A failed link (`409`, `422`, `503`) leaves it unchanged.
 - `400` when the token is missing, over 512 characters, or contains control
-  characters (since 0.5.1; those used to fail as a `500`).
+  characters (since 0.5.1; those used to fail as a `500`). Whitespace around
+  the token, such as a trailing newline from pasting, is trimmed first.
 - `422` when plex.tv rejects the token (not `401`: clients treat any `401` as
   an expired Jellyfin session).
 - `503` (no body) when plex.tv is unreachable, times out or returns an error,

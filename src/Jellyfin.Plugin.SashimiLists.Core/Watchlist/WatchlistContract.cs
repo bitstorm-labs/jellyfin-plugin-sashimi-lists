@@ -174,14 +174,17 @@ public static class WatchlistContract
         return true;
     }
 
-    /// <summary>Reads a <c>POST Plex</c> body (<c>{ token, replace }</c>), case-insensitively.</summary>
+    /// <summary>
+    /// Reads a <c>POST Plex</c> body (<c>{ token, replace }</c>), case-insensitively.
+    /// Surrounding whitespace is trimmed first, so a token pasted with a trailing
+    /// newline still works; control characters inside it are refused.
+    /// </summary>
     public static bool TryReadLink(JsonElement body, out string token, out bool replace)
     {
         token = string.Empty;
         replace = false;
         if (body.ValueKind != JsonValueKind.Object
-            || String(body, "token") is not { Length: > 0 and <= MaxTokenLength } t
-            || string.IsNullOrWhiteSpace(t)
+            || String(body, "token")?.Trim() is not { Length: > 0 and <= MaxTokenLength } t
             || t.Any(char.IsControl))
         {
             return false;

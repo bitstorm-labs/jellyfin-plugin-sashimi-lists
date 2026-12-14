@@ -127,6 +127,7 @@ public class WatchlistController : ControllerBase
     [HttpPost("Items")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> AddItem([FromBody] JsonElement body, CancellationToken ct)
     {
         if (!TryGetCaller(out var user))
@@ -139,8 +140,15 @@ public class WatchlistController : ControllerBase
             return BadRequest("Only movies and series with a TMDB, TVDB or IMDb id can go on the Watchlist.");
         }
 
-        var (view, added) = await _service.AddAsync(user, entry, c => _posters.Find(user, entry.Type, entry.Ids, c), ct).ConfigureAwait(false);
-        return Json(WatchlistContract.ToAddResponse(view, added));
+        try
+        {
+            var (view, added) = await _service.AddAsync(user, entry, c => _posters.Find(user, entry.Type, entry.Ids, c), ct).ConfigureAwait(false);
+            return Json(WatchlistContract.ToAddResponse(view, added));
+        }
+        catch (WatchlistFullException e)
+        {
+            return Conflict(e.Message);
+        }
     }
 
     [HttpDelete("Items/{id}")]

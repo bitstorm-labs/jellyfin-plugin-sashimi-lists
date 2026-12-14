@@ -38,9 +38,24 @@ public sealed record PlexUnavailable : LinkResult;
 /// </summary>
 public sealed record ConflictsWith(string Username, string NewUsername) : LinkResult;
 
+/// <summary>
+/// Thrown by <see cref="WatchlistService.Add"/> when the user already has
+/// <see cref="WatchlistService.MaxEntries"/> entries and the title is new.
+/// </summary>
+public sealed class WatchlistFullException : InvalidOperationException
+{
+    public WatchlistFullException()
+        : base($"Your watchlist is full ({WatchlistService.MaxEntries:N0} titles). Remove some to add more.")
+    {
+    }
+}
+
 /// <summary>Adds, removes and shows one user's watchlist. Every call acts on the given user's list only.</summary>
 public class WatchlistService
 {
+    /// <summary>Most titles a user can add through <see cref="Add"/>.</summary>
+    public const int MaxEntries = 10_000;
+
     private readonly IWatchlistStore _store;
     private readonly ILibraryLookup _library;
     private readonly IClock _clock;
@@ -72,10 +87,14 @@ public class WatchlistService
     /// <summary>
     /// Adds the title, or returns the entry already holding it (any agreeing id)
     /// with <c>Added = false</c>. Throws <see cref="ArgumentException"/> when the
-    /// title has no external id.
+    /// title has no external id, and <see cref="WatchlistFullException"/> when the
+    /// title is new and the user already has <see cref="MaxEntries"/> entries.
     /// </summary>
     public (EntryView Entry, bool Added) Add(Guid user, NewEntry entry)
     {
+        // The cap guards the server's disk against one account adding titles
+        // without end. It applies only to adds a user makes here; Plex sync
+        // imports whatever the user's Plex watchlist holds.
         ArgumentNullException.ThrowIfNull(entry);
         if (entry.Ids is null || !entry.Ids.Any)
         {
@@ -88,6 +107,11 @@ public class WatchlistService
             if (existing is not null)
             {
                 return (existing, false);
+            }
+
+            if (w.Entries.Count >= MaxEntries)
+            {
+                throw new WatchlistFullException();
             }
 
             var created = new WatchlistEntry
@@ -121,10 +145,17 @@ public class WatchlistService
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(posterSource);
         // Already listed: return it without a (slow, remote) poster lookup.
-        var existing = _store.Read(user).Entries.FirstOrDefault(e => SameTitle(e.Type, e.Ids, entry.Type, entry.Ids));
+        var current = _store.Read(user).Entries;
+        var existing = current.FirstOrDefault(e => SameTitle(e.Type, e.Ids, entry.Type, entry.Ids));
         if (existing is not null)
         {
             return (ToView(user, existing), false);
+        }
+
+        // Full: refuse before the poster lookup. Add checks again under the lock.
+        if (current.Count >= MaxEntries)
+        {
+            throw new WatchlistFullException();
         }
 
         if (PosterUrls.Clean(entry.PosterUrl) is null)

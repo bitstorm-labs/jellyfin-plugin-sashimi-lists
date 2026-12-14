@@ -170,4 +170,22 @@ public class WatchlistContractTests
         var token = new string('a', WatchlistContract.MaxTokenLength + 1);
         Assert.False(WatchlistContract.TryReadLink(Body($$"""{"token":"{{token}}"}"""), out _, out _));
     }
+
+    // Tokens are usually pasted, often with a trailing newline. That's not part of
+    // the token, so it's trimmed rather than refused, and the trimmed value is used.
+    [Theory]
+    [InlineData("abc\\n")]
+    [InlineData("  abc \\r\\n")]
+    [InlineData("\\tabc")]
+    public void Link_request_trims_whitespace_around_the_token(string token)
+    {
+        Assert.True(WatchlistContract.TryReadLink(Body($$"""{"token":"{{token}}"}"""), out var read, out _));
+        Assert.Equal("abc", read);
+    }
+
+    [Fact]
+    public void Link_request_with_only_whitespace_is_rejected()
+    {
+        Assert.False(WatchlistContract.TryReadLink(Body("""{"token":" \n "}"""), out _, out _));
+    }
 }
