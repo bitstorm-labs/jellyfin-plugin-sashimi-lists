@@ -66,4 +66,15 @@ public sealed class WrappedWindowTests
         Assert.Same(TimeZoneInfo.Utc, WrappedWindow.ZoneOr("bad\0zone", TimeZoneInfo.Utc));
         Assert.Equal("America/Denver", WrappedWindow.ZoneOr("America/Denver", TimeZoneInfo.Utc).Id);
     }
+
+    // tz comes straight from the query string. On Linux the runtime reads zone
+    // files from /usr/share/zoneinfo by id, so a path must never be honoured.
+    [Theory]
+    [InlineData("../../../../etc/passwd")]
+    [InlineData("/etc/passwd")]
+    [InlineData("America/../../../etc/hosts")]
+    public void A_zone_that_is_a_path_falls_back(string tz)
+    {
+        Assert.Same(TimeZoneInfo.Utc, WrappedWindow.ZoneOr(tz, TimeZoneInfo.Utc));
+    }
 }

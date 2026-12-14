@@ -15,6 +15,23 @@ reads `Playlist.OwnerUserId` directly instead.
 - Plugin GUID: `d95b4484-62cb-4873-92c5-66a65b86b420`
 - Requires Jellyfin 12.4 (`Jellyfin.Controller` 12.4.0, net10.0)
 
+## Installation
+
+Add this repository to Jellyfin (Dashboard → Plugins → Repositories → Add
+Repository) with the manifest URL:
+
+```
+https://raw.githubusercontent.com/bitstorm-labs/jellyfin-plugin-sashimi-lists/main/manifest.json
+```
+
+Then install **Sashimi Lists** from Dashboard → Plugins → Catalog and restart
+Jellyfin. Each `vX.Y.Z` tag publishes a release zip and adds it to that
+manifest; until the first tagged release the catalog lists no versions, so
+install by hand (below).
+
+If Jellyfin says it can't read the repository, wait a minute and retry:
+`raw.githubusercontent.com` caches for a few minutes after a release.
+
 ## Playlist owner API
 
 Both endpoints need a signed-in user (any user, standard Jellyfin auth).
@@ -92,8 +109,9 @@ Body `{ "type", "title", "year"?, "posterUrl"?, "tmdbId"?, "tvdbId"?, "imdbId"? 
 - `200 { "entry": <entry>, "added": true }` when added.
 - `200 { "entry": <existing entry>, "added": false }` when an entry for the same
   title is already there.
-- `400` for a type other than `Movie`/`Series`, no title, or no external id.
-- A `posterUrl` that isn't absolute http(s) is dropped. When none is given and
+- `400` for a type other than `Movie`/`Series`, no title, or no external id,
+  a title over 500 characters, or an id over 64 characters (since 0.5.1).
+- A `posterUrl` that isn't absolute http(s), or is over 2048 characters, is dropped. When none is given and
   the title is on the server, the plugin fills it from Jellyfin's remote image
   providers so the tile keeps artwork if the file is later deleted.
 
@@ -185,6 +203,8 @@ Body `{ "token": "<the user's plex.tv token>", "replace": false }`.
   account again (same `uuid`) refreshes the token and clears `needsReconnect`.
   A successful link starts a sync straight away and clears `plexOptedOut`.
   A failed link (`409`, `422`, `503`) leaves it unchanged.
+- `400` when the token is missing, over 512 characters, or contains control
+  characters (since 0.5.1; those used to fail as a `500`).
 - `422` when plex.tv rejects the token (not `401`: clients treat any `401` as
   an expired Jellyfin session).
 - `503` (no body) when plex.tv is unreachable, times out or returns an error,
@@ -351,19 +371,22 @@ trimmed and without a trailing slash, or `{ "requestsUrl": null }` when the
 setting is empty or isn't an absolute http(s) URL. A `404` means the plugin is
 missing or older than 0.3.0: treat it as not set.
 
-## Build
+## Build and test
+
+You need the .NET 10 SDK (the tests target net9.0, so the .NET 9 runtime too).
+These are the commands CI runs:
 
 ```sh
-export PATH="$HOME/.dotnet:$PATH" DOTNET_ROOT="$HOME/.dotnet"   # .NET 10 SDK
 dotnet test tests/Jellyfin.Plugin.SashimiLists.Core.Tests
+dotnet build src/Jellyfin.Plugin.SashimiLists -c Release -warnaserror
 dotnet publish src/Jellyfin.Plugin.SashimiLists -c Release -o publish
 ```
 
 The rules live in `Jellyfin.Plugin.SashimiLists.Core` (net9.0, no Jellyfin
 reference) so they test in milliseconds: playlist visibility, the Watchlist
 store, sync, drop-off, the old-playlist merge, search grouping, details
-clean-up, the HTTP contract's JSON shape and plex.tv parsing. The
-plugin shell only adapts Jellyfin and plex.tv to them.
+clean-up, the HTTP contract's JSON shape, plex.tv parsing and the Wrapped
+counting rules. The plugin shell only adapts Jellyfin and plex.tv to them.
 
 ## Install by hand
 
@@ -374,6 +397,34 @@ overwriting an assembly the server has mapped corrupts it and fakes a crash at
 the next shutdown. To upgrade, stop, put the new version in a new folder, remove
 the old folder, start.
 
+## Versioning
+
+Released as `vMAJOR.MINOR.PATCH` tags. Each tag runs the tests, builds the
+plugin, publishes a zip to
+[Releases](https://github.com/bitstorm-labs/jellyfin-plugin-sashimi-lists/releases)
+and adds the version to `manifest.json`.
+
+## Contributing
+
+Bug reports and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+Security issues: please report privately, see [SECURITY.md](SECURITY.md).
+
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE).
+
+## Credits
+
+Full details and licenses are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+- [Jellyfin](https://jellyfin.org/) (GPL-2.0): the server this runs in, and its
+  `Jellyfin.Controller` plugin API.
+- [Plex](https://www.plex.tv/): the optional Watchlist sync talks to plex.tv
+  with each user's own Plex account.
+- Search and details come from the metadata providers configured in Jellyfin,
+  [TMDB](https://www.themoviedb.org/) by default. This product uses the TMDB API
+  but is not endorsed or certified by TMDB. Watchlist entries are keyed by TMDB,
+  [TheTVDB](https://thetvdb.com/) and [IMDb](https://www.imdb.com/) ids.
+
+These are separate projects under their own terms. Sashimi Lists is not
+affiliated with or endorsed by Jellyfin, Plex, TMDB, TheTVDB or IMDb.
