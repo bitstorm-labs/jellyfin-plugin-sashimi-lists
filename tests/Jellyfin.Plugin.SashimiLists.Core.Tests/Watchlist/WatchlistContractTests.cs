@@ -128,4 +128,64 @@ public class WatchlistContractTests
         Assert.Equal(("abc", false), (token, replace));
         Assert.False(WatchlistContract.TryReadLink(Body("""{"token":""}"""), out _, out _));
     }
+
+    // Any signed-in user can add entries, and every entry is kept in a file on the
+    // server, so oversized fields would let one account bloat the data directory.
+    [Fact]
+    public void Add_request_with_oversized_title_or_id_is_rejected()
+    {
+        var longTitle = new string('x', WatchlistContract.MaxTitleLength + 1);
+        Assert.False(WatchlistContract.TryReadAdd(Body($$"""{"type":"Movie","title":"{{longTitle}}","tmdbId":"1"}"""), out _));
+
+        var longId = new string('1', WatchlistContract.MaxIdLength + 1);
+        Assert.False(WatchlistContract.TryReadAdd(Body($$"""{"type":"Movie","title":"x","tmdbId":"{{longId}}"}"""), out _));
+        Assert.False(WatchlistContract.TryReadAdd(Body($$"""{"type":"Movie","title":"x","tmdbId":"1","imdbId":"tt{{longId}}"}"""), out _));
+
+        var maxTitle = new string('x', WatchlistContract.MaxTitleLength);
+        Assert.True(WatchlistContract.TryReadAdd(Body($$"""{"type":"Movie","title":"{{maxTitle}}","tmdbId":"1"}"""), out _));
+    }
+
+    [Fact]
+    public void Oversized_poster_url_is_dropped_not_stored()
+    {
+        var url = "https://i.example/" + new string('a', WatchlistContract.MaxPosterUrlLength);
+        Assert.True(WatchlistContract.TryReadAdd(Body($$"""{"type":"Movie","title":"x","tmdbId":"1","posterUrl":"{{url}}"}"""), out var entry));
+        Assert.Null(entry.PosterUrl);
+    }
+
+    // The token goes into an X-Plex-Token header; a newline there makes HttpClient
+    // throw, which surfaced as a 500 instead of a 400.
+    [Theory]
+    [InlineData("abc\\ndef")]
+    [InlineData("abc\\rdef")]
+    [InlineData("abc\\u0000")]
+    public void Link_request_with_control_characters_in_the_token_is_rejected(string token)
+    {
+        Assert.False(WatchlistContract.TryReadLink(Body($$"""{"token":"{{token}}"}"""), out _, out _));
+    }
+
+    [Fact]
+    public void Link_request_with_an_oversized_token_is_rejected()
+    {
+        var token = new string('a', WatchlistContract.MaxTokenLength + 1);
+        Assert.False(WatchlistContract.TryReadLink(Body($$"""{"token":"{{token}}"}"""), out _, out _));
+    }
+
+    // Tokens are usually pasted, often with a trailing newline. That's not part of
+    // the token, so it's trimmed rather than refused, and the trimmed value is used.
+    [Theory]
+    [InlineData("abc\\n")]
+    [InlineData("  abc \\r\\n")]
+    [InlineData("\\tabc")]
+    public void Link_request_trims_whitespace_around_the_token(string token)
+    {
+        Assert.True(WatchlistContract.TryReadLink(Body($$"""{"token":"{{token}}"}"""), out var read, out _));
+        Assert.Equal("abc", read);
+    }
+
+    [Fact]
+    public void Link_request_with_only_whitespace_is_rejected()
+    {
+        Assert.False(WatchlistContract.TryReadLink(Body("""{"token":" \n "}"""), out _, out _));
+    }
 }

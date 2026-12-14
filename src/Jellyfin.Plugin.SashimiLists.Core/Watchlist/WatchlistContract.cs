@@ -10,6 +10,18 @@ namespace Jellyfin.Plugin.SashimiLists.Core.Watchlist;
 /// </summary>
 public static class WatchlistContract
 {
+    /// <summary>Longest title an add request may carry; longer is a 400.</summary>
+    public const int MaxTitleLength = 500;
+
+    /// <summary>Longest TMDB/TVDB/IMDb id an add request may carry; longer is a 400.</summary>
+    public const int MaxIdLength = 64;
+
+    /// <summary>Longest poster URL kept; a longer one is dropped like any other unusable URL.</summary>
+    public const int MaxPosterUrlLength = 2048;
+
+    /// <summary>Longest Plex token accepted (real ones are about 20 characters); longer is a 400.</summary>
+    public const int MaxTokenLength = 512;
+
     /// <summary>Serializer options for every Watchlist response.</summary>
     public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -140,7 +152,7 @@ public static class WatchlistContract
 
         var type = String(body, "type");
         var title = String(body, "title");
-        if (string.IsNullOrWhiteSpace(title) || !TryParseType(type, out var watchlistType))
+        if (string.IsNullOrWhiteSpace(title) || title.Trim().Length > MaxTitleLength || !TryParseType(type, out var watchlistType))
         {
             return false;
         }
@@ -151,22 +163,29 @@ public static class WatchlistContract
         }
 
         var ids = new ExternalIds(Blank(tmdb), Blank(tvdb), Blank(imdb));
-        if (!ids.Any)
+        if (!ids.Any || TooLong(ids.Tmdb) || TooLong(ids.Tvdb) || TooLong(ids.Imdb))
         {
             return false;
         }
 
         int? year = Find(body, "year") is { ValueKind: JsonValueKind.Number } y && y.TryGetInt32(out var parsedYear) ? parsedYear : null;
-        entry = new NewEntry(watchlistType, title.Trim(), year, String(body, "posterUrl"), ids);
+        var poster = String(body, "posterUrl");
+        entry = new NewEntry(watchlistType, title.Trim(), year, poster is { Length: <= MaxPosterUrlLength } ? poster : null, ids);
         return true;
     }
 
-    /// <summary>Reads a <c>POST Plex</c> body (<c>{ token, replace }</c>), case-insensitively.</summary>
+    /// <summary>
+    /// Reads a <c>POST Plex</c> body (<c>{ token, replace }</c>), case-insensitively.
+    /// Surrounding whitespace is trimmed first, so a token pasted with a trailing
+    /// newline still works; control characters inside it are refused.
+    /// </summary>
     public static bool TryReadLink(JsonElement body, out string token, out bool replace)
     {
         token = string.Empty;
         replace = false;
-        if (body.ValueKind != JsonValueKind.Object || String(body, "token") is not { Length: > 0 } t || string.IsNullOrWhiteSpace(t))
+        if (body.ValueKind != JsonValueKind.Object
+            || String(body, "token")?.Trim() is not { Length: > 0 and <= MaxTokenLength } t
+            || t.Any(char.IsControl))
         {
             return false;
         }
@@ -193,6 +212,8 @@ public static class WatchlistContract
 
         return false;
     }
+
+    private static bool TooLong(string? id) => id is { Length: > MaxIdLength };
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

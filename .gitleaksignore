@@ -1,0 +1,4 @@
+# gitleaks false positives. Each line is a finding's fingerprint.
+# A public Plex catalogue ratingKey in a test fixture, not a credential.
+2d1e28e7c3e7477efa5632caad5b120959a8350e:tests/Jellyfin.Plugin.SashimiLists.Core.Tests/Watchlist/PlexJsonTests.cs:generic-api-key:33
+tests/Jellyfin.Plugin.SashimiLists.Core.Tests/Watchlist/PlexJsonTests.cs:generic-api-key:33

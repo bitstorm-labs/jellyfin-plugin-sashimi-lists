@@ -1,0 +1,11 @@
+[
+  {
+    "guid": "d95b4484-62cb-4873-92c5-66a65b86b420",
+    "name": "Sashimi Lists",
+    "description": "Tells signed-in users who owns a playlist they can see, so shared lists keep their creator even after Jellyfin drops a playlist's shares, keeps each user's Watchlist (which can hold titles not on the server and can sync with their own Plex watchlist), and records plays for Sashimi Wrapped, a per-user year in review. Requires Jellyfin 12.4.",
+    "overview": "Playlist owners, per-user Watchlists and Wrapped for Sashimi clients.",
+    "owner": "Bitstorm Labs",
+    "category": "General",
+    "versions": []
+  }
+]

@@ -1,5 +1,5 @@
 # Changes to these paths need a review from a code owner before they merge
-# into main (the "main: reviews and checks" ruleset requires it).
+# into main (the "main: code owner review" ruleset requires it).
 #
 # They cover everything that runs with repository credentials or decides
 # what ships: workflows and their scripts, the build and package config, and
@@ -29,3 +29,6 @@ NuGet.Config             @mondominator
 /.codex/                 @mondominator
 /.githooks/              @mondominator
 /.vscode/                @mondominator
+
+# Hides scanner findings, so a change here needs the same review.
+/.gitleaksignore         @mondominator

@@ -1,14 +1,14 @@
 {
   "category": "General",
-  "changelog": "Wrapped lists every earlier year a user has a Wrapped for (pastYears), and those years open while the current Wrapped season is open. The Wrapped import and cut-over also accept the server's API key.",
+  "changelog": "Watchlist requests with oversized fields, and Plex tokens with control characters, are refused with a 400 instead of being stored or failing with a 500.",
   "description": "Tells signed-in users who owns a playlist they can see, so shared lists keep their creator even after Jellyfin drops a playlist's shares, and keeps each user's Watchlist, which can hold titles not on the server and can sync with their own Plex watchlist.",
   "guid": "d95b4484-62cb-4873-92c5-66a65b86b420",
   "name": "Sashimi Lists",
   "overview": "Playlist owner lookups and per-user Watchlists for Sashimi clients.",
   "owner": "Bitstorm Labs",
   "targetAbi": "12.4.0.0",
-  "timestamp": "2026-12-10T15:31:43.0000000Z",
-  "version": "0.5.0.0",
+  "timestamp": "2026-12-13T00:00:00.0000000Z",
+  "version": "0.5.1.0",
   "status": "Active",
   "autoUpdate": false,
   "assemblies": []

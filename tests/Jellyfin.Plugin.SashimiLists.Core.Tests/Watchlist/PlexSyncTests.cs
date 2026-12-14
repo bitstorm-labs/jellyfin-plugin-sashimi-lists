@@ -388,4 +388,27 @@ public sealed class PlexSyncTests : IDisposable
         Assert.Contains("kN", Stored.LastPlexSnapshot);
         Assert.Equal([1], unmatched); // nothing unmatched this time, so no report
     }
+
+    // The watchlist cap only limits adds made through the API; a Plex watchlist
+    // bigger than the cap still syncs in full.
+    [Fact]
+    public async Task Plex_sync_imports_past_the_add_cap()
+    {
+        await LinkedAndSynced();
+        _temp.Store.Update(Alice, w =>
+        {
+            for (var n = 0; n < WatchlistService.MaxEntries; n++)
+            {
+                w.Entries.Add(new WatchlistEntry { Id = Guid.NewGuid(), Type = WatchlistType.Movie, Title = "t" + n, Ids = new ExternalIds("fill-" + n, null, null) });
+            }
+
+            return 0;
+        });
+        _plex.Title("kX", WatchlistType.Movie, "Imported", new ExternalIds("99999", null, null), onWatchlist: true);
+
+        await _sync.SyncUser(Alice, CancellationToken.None);
+
+        Assert.Equal(WatchlistService.MaxEntries + 1, Stored.Entries.Count);
+        Assert.Contains(Stored.Entries, e => e.Title == "Imported");
+    }
 }

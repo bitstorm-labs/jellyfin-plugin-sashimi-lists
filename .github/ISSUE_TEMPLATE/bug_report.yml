@@ -1,0 +1,46 @@
+name: Bug report
+description: Something isn't working
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Security problems go through [private reporting](https://github.com/bitstorm-labs/jellyfin-plugin-sashimi-lists/security/advisories/new), not here.
+  - type: input
+    id: plugin
+    attributes:
+      label: Sashimi Lists version
+      placeholder: e.g. 0.5.1.0 (Dashboard → Plugins)
+    validations:
+      required: true
+  - type: input
+    id: jellyfin
+    attributes:
+      label: Jellyfin version and install type
+      placeholder: e.g. 12.4.0, Docker
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: ["Playlist owners", "Watchlist", "Watchlist Plex sync", "Wrapped", "Settings", "Other"]
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: Client
+      placeholder: e.g. Sashimi 1.6 on Apple TV, or curl
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      description: Lines mentioning Jellyfin.Plugin.SashimiLists from the Jellyfin log. Remove server addresses, API keys and Plex tokens.
+      render: text
